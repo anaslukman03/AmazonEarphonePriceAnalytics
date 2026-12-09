@@ -17,14 +17,9 @@ company would actually use to track competitor pricing over time.
 
 ## Live Dashboard
 
-[**Open the interactive dashboard →**](https://claude.ai/artifact/2tvXbVQdaCVD3W5qXmfC3h)
+[**Open the interactive dashboard →**](https://anaslukman03.github.io/AmazonEarphonePriceAnalytics/)
 *(brand filters, light/dark mode, hover tooltips, raw-data table view — all
 client-side, no backend)*
-
-Once [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-is enabled for this repo (Settings → Pages → Source: `main` branch, `/docs`
-folder), the same dashboard is also served at
-`https://anaslukman03.github.io/AmazonEarphonePriceAnalytics/`.
 
 ![Dashboard preview](docs/images/dashboard-preview.png)
 
