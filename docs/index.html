@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Amazon Wireless Earphones — Price Intelligence Dashboard</title>
+<meta name="claude:search" content="Interactive price-intelligence dashboard analyzing wireless earphone listings scraped from Amazon. Shows discount distribution, top brands by average discount, and a price-vs-rating scatter plot, with brand filter chips and a light/dark toggle. Looks like a Power BI or Tableau executive dashboard built with cards, charts and KPI tiles. Also called an ecommerce analytics dashboard or data engineering portfolio project." />
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane);
+  }
+
+  .viz-root {
+    color-scheme: light;
+    --surface-1:      #ffffff;
+    --page-plane:     #f9f9f9;
+    --text-primary:   #191919;
+    --text-secondary: #666666;
+    --gridline:       #e7e7e7;
+    --baseline:       #c2c2c2;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #257de0; /* blue */
+    --series-2:       #f47230; /* orange */
+    --series-3:       #00b894; /* aqua */
+    --other:          #b3b3b3;
+    --success:        #006c10;
+    --chip-bg:        #ffffff;
+    --chip-bg-active: #257de0;
+    --chip-text-active: #ffffff;
+    --tooltip-bg:     #191919;
+    --tooltip-text:   #ffffff;
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1:      #191919;
+    --page-plane:     #0b0b0b;
+    --text-primary:   #efefef;
+    --text-secondary: #9c9c9c;
+    --gridline:       #303030;
+    --baseline:       #474747;
+    --border:         rgba(255,255,255,0.10);
+    --series-1:       #338ced;
+    --series-2:       #e76624;
+    --series-3:       #00a888;
+    --other:          #6b6b6b;
+    --success:        #53c556;
+    --chip-bg:        #242424;
+    --chip-bg-active: #338ced;
+    --chip-text-active: #0b0b0b;
+    --tooltip-bg:     #efefef;
+    --tooltip-text:   #191919;
+  }
+  :root[data-theme="dark"] body { background: var(--page-plane); }
+
+  .page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  .header h1 { font-size: 22px; font-weight: 700; color: var(--text-primary); margin: 0 0 4px; }
+  .header p { font-size: 13.5px; color: var(--text-secondary); margin: 0; max-width: 640px; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
+    color: var(--success); border: 1px solid var(--border); border-radius: 100px;
+    padding: 4px 10px 4px 8px; background: var(--surface-1);
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .theme-toggle, .source-link {
+    font-size: 12.5px; font-weight: 600; color: var(--text-secondary);
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .theme-toggle:hover, .source-link:hover { color: var(--text-primary); }
+
+  .filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 14px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; }
+  .filters-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-right: 4px; white-space: nowrap; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .chip {
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    background: var(--chip-bg); border: 1px solid var(--border); border-radius: 100px;
+    padding: 5px 11px; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  .chip.active { background: var(--chip-bg-active); color: var(--chip-text-active); border-color: transparent; }
+  .toggle-check { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi-tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .kpi-label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .kpi-value { font-size: 24px; font-weight: 700; color: var(--text-primary); font-variant-numeric: proportional-nums; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+
+  .chart-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px 10px; position: relative; }
+  .panel-title { font-size: 13.5px; font-weight: 700; color: var(--text-primary); margin: 0 0 2px; }
+  .panel-sub { font-size: 11.5px; color: var(--text-secondary); margin: 0 0 10px; }
+  .panel.full { grid-column: 1 / -1; }
+
+  svg text { fill: var(--text-secondary); font-size: 10.5px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .axis-line { stroke: var(--baseline); stroke-width: 1; }
+  .grid-line { stroke: var(--gridline); stroke-width: 1; }
+  .direct-label { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 11.5px; color: var(--text-secondary); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--tooltip-bg); color: var(--tooltip-text);
+    font-size: 11.5px; padding: 8px 10px; border-radius: 8px; line-height: 1.5; max-width: 220px;
+    opacity: 0; transition: opacity 0.08s ease; z-index: 10; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+  }
+  .tooltip.show { opacity: 1; }
+  .tooltip b { font-weight: 700; }
+
+  .table-toggle-row { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  .table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); display: none; margin-bottom: 18px; }
+  .table-wrap.show { display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  thead th { position: sticky; top: 0; background: var(--surface-1); text-align: left; padding: 9px 12px; font-size: 11px; color: var(--text-secondary); border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.02em; }
+  tbody td { padding: 8px 12px; color: var(--text-primary); border-bottom: 1px solid var(--gridline); font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--page-plane); }
+
+  footer { font-size: 11.5px; color: var(--text-secondary); text-align: center; margin-top: 8px; line-height: 1.6; }
+  footer a { color: var(--text-secondary); }
+
+  @media (max-width: 860px) {
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    .chart-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="page">
+
+  <div class="header">
+    <div>
+      <h1>Amazon Wireless Earphones — Price Intelligence Dashboard</h1>
+      <p>Discounting patterns, brand price positioning, and the price/rating relationship across the wireless-earphone category. Built on the cleaned, star-schema output of an automated scraping &amp; data-quality pipeline.</p>
+    </div>
+    <div class="header-actions">
+      <span class="badge">Sample dataset · n=124</span>
+      <button class="theme-toggle" id="themeToggle" type="button">🌙 Dark mode</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <span class="filters-label">Brand</span>
+    <div class="chip-row" id="brandChips"></div>
+    <label class="toggle-check">
+      <input type="checkbox" id="deepDiscountOnly" />
+      Deep discounts only (≥30%)
+    </label>
+  </div>
+
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <div class="chart-grid">
+    <div class="panel">
+      <p class="panel-title">Distribution of Discounts</p>
+      <p class="panel-sub">Are discounts mostly shallow (5–10%) or aggressive (30–50%)?</p>
+      <svg id="histogramSvg" width="100%" viewBox="0 0 560 280"></svg>
+    </div>
+    <div class="panel">
+      <p class="panel-title">Top Brands by Avg. Discount</p>
+      <p class="panel-sub">Which brands compete hardest on price?</p>
+      <svg id="barSvg" width="100%" viewBox="0 0 420 280"></svg>
+    </div>
+  </div>
+
+  <div class="panel full">
+    <p class="panel-title">Price vs. Rating</p>
+    <p class="panel-sub">Do higher-rated listings command a price premium, or is price disconnected from perceived quality?</p>
+    <svg id="scatterSvg" width="100%" viewBox="0 0 1080 340"></svg>
+    <div class="legend" id="scatterLegend"></div>
+  </div>
+
+  <div class="table-toggle-row">
+    <button class="theme-toggle" id="tableToggle" type="button">▾ View filtered data as table</button>
+  </div>
+  <div class="table-wrap" id="tableWrap">
+    <table>
+      <thead><tr><th>Brand</th><th>Product</th><th>Price</th><th>Original</th><th>Discount %</th><th>Rating</th><th>Reviews</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    Synthetic sample dataset (n=124), generated to mirror the shape of live-scraped Amazon search results for demo &amp; portfolio purposes — no live Amazon requests are made by this page.<br/>
+    Full pipeline (scraper, cleaning, data-quality checks, star schema), tests, and Power BI build guide: see the project README.
+  </footer>
+
+</div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const DATA = [{"brand_name": "ONEPLUS", "product_name": "OnePlus Bluetooth Earphones with Mic", "price_usd": 47.2, "original_price_usd": 49.7, "discount_pct": 5.03, "rating": 3.5, "review_count": 4248}, {"brand_name": "NOISE", "product_name": "Noise Wireless Earbuds with Charging Case", "price_usd": 11.17, "original_price_usd": 15.66, "discount_pct": 28.67, "rating": 4.5, "review_count": 1177}, {"brand_name": "MPOW", "product_name": "Mpow Bluetooth Earphones with Mic", "price_usd": 16.62, "original_price_usd": 18.02, "discount_pct": 7.77, "rating": 4.5, "review_count": 365}, {"brand_name": "APPLE", "product_name": "Apple Wireless Earbuds with Charging Case", "price_usd": 100.17, "original_price_usd": 125.52, "discount_pct": 20.2, "rating": 4.5, "review_count": 107}, {"brand_name": "JABRA", "product_name": "Jabra True Wireless Earbuds with ANC", "price_usd": 87.45, "original_price_usd": 107.95, "discount_pct": 18.99, "rating": 3.5, "review_count": 596}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore Wireless Earbuds with Charging Case", "price_usd": 49.73, "original_price_usd": 51.87, "discount_pct": 4.13, "rating": 4.5, "review_count": 855}, {"brand_name": "EDIFIER", "product_name": "Edifier Hi-Fi Stereo Wireless Earbuds", "price_usd": 11.64, "original_price_usd": 24.77, "discount_pct": 53.01, "rating": 4.0, "review_count": 6637}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Bluetooth 5.0 In-Ear Headphones", "price_usd": 31.17, "original_price_usd": 33.77, "discount_pct": 7.7, "rating": 5.0, "review_count": 43}, {"brand_name": "NOISE", "product_name": "Noise Noise Cancelling Wireless Earbuds", "price_usd": 46.87, "original_price_usd": 51.66, "discount_pct": 9.27, "rating": 4.0, "review_count": 86}, {"brand_name": "BOAT", "product_name": "boAt Hi-Fi Stereo Wireless Earbuds", "price_usd": 18.1, "original_price_usd": 31.19, "discount_pct": 41.97, "rating": 4.0, "review_count": 259}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Wireless Neckband Earphones", "price_usd": 21.78, "original_price_usd": 25.89, "discount_pct": 15.87, "rating": 3.5, "review_count": 115}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser Wireless Earbuds with Charging Case", "price_usd": 88.98, "original_price_usd": 157.5, "discount_pct": 43.5, "rating": 4.0, "review_count": 444}, {"brand_name": "SKULLCANDY", "product_name": "Skullcandy Wireless Neckband Earphones", "price_usd": 28.9, "original_price_usd": 29.91, "discount_pct": 3.38, "rating": 3.5, "review_count": 1377}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Bluetooth Earphones with Mic", "price_usd": 28.86, "original_price_usd": 35.85, "discount_pct": 19.5, "rating": 4.5, "review_count": 5773}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Wireless Bluetooth 5.3 Earbuds", "price_usd": 44.56, "original_price_usd": 61.23, "discount_pct": 27.23, "rating": 4.0, "review_count": 992}, {"brand_name": "JBL", "product_name": "JBL Hi-Fi Stereo Wireless Earbuds", "price_usd": 59.04, "original_price_usd": 78.87, "discount_pct": 25.14, "rating": 4.0, "review_count": 39}, {"brand_name": "SAMSUNG", "product_name": "Samsung Noise Cancelling Wireless Earbuds", "price_usd": 52.35, "original_price_usd": 56.92, "discount_pct": 8.03, "rating": 3.5, "review_count": 81}, {"brand_name": "JBL", "product_name": "JBL Wireless Earbuds with Charging Case", "price_usd": 70.21, "original_price_usd": 151.8, "discount_pct": 53.75, "rating": 4.5, "review_count": 50}, {"brand_name": "PTRON", "product_name": "pTron Gaming Wireless Earbuds Low Latency", "price_usd": 18.12, "original_price_usd": 27.48, "discount_pct": 34.06, "rating": 4.5, "review_count": 7778}, {"brand_name": "JBL", "product_name": "JBL Gaming Wireless Earbuds Low Latency", "price_usd": 97.34, "original_price_usd": 163.53, "discount_pct": 40.48, "rating": 3.5, "review_count": 415}, {"brand_name": "BOAT", "product_name": "boAt Wireless Neckband Earphones", "price_usd": 44.11, "original_price_usd": 55.33, "discount_pct": 20.28, "rating": 4.5, "review_count": 78}, {"brand_name": "EDIFIER", "product_name": "Edifier Wireless Earbuds with Charging Case", "price_usd": 19.68, "original_price_usd": 21.68, "discount_pct": 9.23, "rating": 4.0, "review_count": 0}, {"brand_name": "BOSE", "product_name": "Bose Wireless Bluetooth 5.3 Earbuds", "price_usd": 47.45, "original_price_usd": 63.98, "discount_pct": 25.84, "rating": 4.5, "review_count": 121}, {"brand_name": "RAYCON", "product_name": "Raycon Wireless Earbuds with Charging Case", "price_usd": 38.17, "original_price_usd": 45.53, "discount_pct": 16.17, "rating": 4.0, "review_count": 3565}, {"brand_name": "NOISE", "product_name": "Noise Gaming Wireless Earbuds Low Latency", "price_usd": 17.05, "original_price_usd": 19.04, "discount_pct": 10.45, "rating": 3.5, "review_count": 1255}, {"brand_name": "REALME", "product_name": "Realme Gaming Wireless Earbuds Low Latency", "price_usd": 28.65, "original_price_usd": 45.2, "discount_pct": 36.62, "rating": 4.5, "review_count": 530}, {"brand_name": "SAMSUNG", "product_name": "Samsung True Wireless Earbuds with ANC", "price_usd": 38.74, "original_price_usd": 45.38, "discount_pct": 14.63, "rating": 3.5, "review_count": 1373}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore Bluetooth Earphones with Mic", "price_usd": 42.6, "original_price_usd": 78.36, "discount_pct": 45.64, "rating": 4.5, "review_count": 2326}, {"brand_name": "NOISE", "product_name": "Noise True Wireless Earbuds with ANC", "price_usd": 12.13, "original_price_usd": 15.96, "discount_pct": 24.0, "rating": 4.0, "review_count": 1706}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore True Wireless Earbuds with ANC", "price_usd": 35.17, "original_price_usd": 39.89, "discount_pct": 11.83, "rating": 3.5, "review_count": 208}, {"brand_name": "REALME", "product_name": "Realme Wireless Neckband Earphones", "price_usd": 35.71, "original_price_usd": 47.22, "discount_pct": 24.38, "rating": 4.0, "review_count": 2344}, {"brand_name": "NOISE", "product_name": "Noise Hi-Fi Stereo Wireless Earbuds", "price_usd": 24.76, "original_price_usd": 48.05, "discount_pct": 48.47, "rating": 4.0, "review_count": 1551}, {"brand_name": "MPOW", "product_name": "Mpow Wireless Bluetooth 5.3 Earbuds", "price_usd": 25.86, "original_price_usd": 38.83, "discount_pct": 33.4, "rating": 4.0, "review_count": 990}, {"brand_name": "EDIFIER", "product_name": "Edifier Sports Wireless Earbuds Waterproof", "price_usd": 21.3, "original_price_usd": 41.84, "discount_pct": 49.09, "rating": 4.5, "review_count": 1195}, {"brand_name": "SKULLCANDY", "product_name": "Skullcandy Noise Cancelling Wireless Earbuds", "price_usd": 30.96, "original_price_usd": 62.46, "discount_pct": 50.43, "rating": 4.0, "review_count": 1123}, {"brand_name": "EDIFIER", "product_name": "Edifier Wireless Bluetooth 5.3 Earbuds", "price_usd": 45.99, "original_price_usd": 63.63, "discount_pct": 27.72, "rating": 4.0, "review_count": 1503}, {"brand_name": "SONY", "product_name": "Sony Bluetooth Earphones with Mic", "price_usd": 98.04, "original_price_usd": 181.94, "discount_pct": 46.11, "rating": 4.0, "review_count": 25}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Hi-Fi Stereo Wireless Earbuds", "price_usd": 6.3, "original_price_usd": 11.97, "discount_pct": 47.37, "rating": 3.0, "review_count": 331}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser True Wireless Earbuds with ANC", "price_usd": 96.51, "original_price_usd": 209.53, "discount_pct": 53.94, "rating": 4.0, "review_count": 1014}, {"brand_name": "JABRA", "product_name": "Jabra Wireless Earbuds with Charging Case", "price_usd": 28.84, "original_price_usd": 49.59, "discount_pct": 41.84, "rating": 4.5, "review_count": 93}, {"brand_name": "SONY", "product_name": "Sony Noise Cancelling Wireless Earbuds", "price_usd": 115.71, "original_price_usd": 160.55, "discount_pct": 27.93, "rating": 4.0, "review_count": 5576}, {"brand_name": "APPLE", "product_name": "Apple Wireless Neckband Earphones", "price_usd": 69.58, "original_price_usd": 131.33, "discount_pct": 47.02, "rating": 4.0, "review_count": 1255}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore Gaming Wireless Earbuds Low Latency", "price_usd": 79.94, "original_price_usd": 86.98, "discount_pct": 8.09, "rating": 4.5, "review_count": 1242}, {"brand_name": "MPOW", "product_name": "Mpow True Wireless Earbuds with ANC", "price_usd": 23.6, "original_price_usd": 32.34, "discount_pct": 27.03, "rating": 4.0, "review_count": 678}, {"brand_name": "NOISE", "product_name": "Noise Wireless Neckband Earphones", "price_usd": 12.88, "original_price_usd": 20.09, "discount_pct": 35.89, "rating": 4.5, "review_count": 1784}, {"brand_name": "RAYCON", "product_name": "Raycon Bluetooth Earphones with Mic", "price_usd": 28.48, "original_price_usd": 34.56, "discount_pct": 17.59, "rating": 4.5, "review_count": 405}, {"brand_name": "BOSE", "product_name": "Bose Sports Wireless Earbuds Waterproof", "price_usd": 191.4, "original_price_usd": 276.19, "discount_pct": 30.7, "rating": 4.0, "review_count": 217}, {"brand_name": "NOISE", "product_name": "Noise Bluetooth 5.0 In-Ear Headphones", "price_usd": 18.94, "original_price_usd": 21.05, "discount_pct": 10.02, "rating": 4.0, "review_count": 226}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser Bluetooth Earphones with Mic", "price_usd": 25.84, "original_price_usd": 39.1, "discount_pct": 33.91, "rating": 4.5, "review_count": 1243}, {"brand_name": "EDIFIER", "product_name": "Edifier Bluetooth 5.0 In-Ear Headphones", "price_usd": 32.41, "original_price_usd": 37.0, "discount_pct": 12.41, "rating": 4.5, "review_count": 2351}, {"brand_name": "PTRON", "product_name": "pTron Bluetooth 5.0 In-Ear Headphones", "price_usd": 6.34, "original_price_usd": 11.71, "discount_pct": 45.86, "rating": 4.0, "review_count": 3692}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio True Wireless Earbuds with ANC", "price_usd": 8.49, "original_price_usd": 16.19, "discount_pct": 47.56, "rating": 4.0, "review_count": 285}, {"brand_name": "REALME", "product_name": "Realme Wireless Bluetooth 5.3 Earbuds", "price_usd": 14.19, "original_price_usd": 23.27, "discount_pct": 39.02, "rating": 4.5, "review_count": 990}, {"brand_name": "NOISE", "product_name": "Noise Sports Wireless Earbuds Waterproof", "price_usd": 25.61, "original_price_usd": 45.03, "discount_pct": 43.13, "rating": 4.0, "review_count": 64}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Wireless Bluetooth 5.3 Earbuds", "price_usd": 19.19, "original_price_usd": 22.91, "discount_pct": 16.24, "rating": 4.5, "review_count": 34}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Noise Cancelling Wireless Earbuds", "price_usd": 24.69, "original_price_usd": 35.68, "discount_pct": 30.8, "rating": 4.0, "review_count": 344}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Sports Wireless Earbuds Waterproof", "price_usd": 15.7, "original_price_usd": 17.5, "discount_pct": 10.29, "rating": 0.0, "review_count": 32}, {"brand_name": "ONEPLUS", "product_name": "OnePlus True Wireless Earbuds with ANC", "price_usd": 41.57, "original_price_usd": 49.48, "discount_pct": 15.99, "rating": 4.5, "review_count": 662}, {"brand_name": "BEATS", "product_name": "Beats Bluetooth 5.0 In-Ear Headphones", "price_usd": 111.71, "original_price_usd": 196.46, "discount_pct": 43.14, "rating": 4.0, "review_count": 1750}, {"brand_name": "JABRA", "product_name": "Jabra Wireless Neckband Earphones", "price_usd": 55.63, "original_price_usd": 99.19, "discount_pct": 43.92, "rating": 4.0, "review_count": 5098}, {"brand_name": "BOAT", "product_name": "boAt Wireless Earbuds with Charging Case", "price_usd": 30.36, "original_price_usd": 40.54, "discount_pct": 25.11, "rating": 3.0, "review_count": 381}, {"brand_name": "REALME", "product_name": "Realme Noise Cancelling Wireless Earbuds", "price_usd": 15.97, "original_price_usd": 23.85, "discount_pct": 33.04, "rating": 4.5, "review_count": 391}, {"brand_name": "TOZO", "product_name": "TOZO Noise Cancelling Wireless Earbuds", "price_usd": 22.46, "original_price_usd": 37.43, "discount_pct": 39.99, "rating": 4.0, "review_count": 1600}, {"brand_name": "BOAT", "product_name": "boAt Sports Wireless Earbuds Waterproof", "price_usd": 7.06, "original_price_usd": 14.44, "discount_pct": 51.11, "rating": 0.0, "review_count": 2933}, {"brand_name": "EDIFIER", "product_name": "Edifier True Wireless Earbuds with ANC", "price_usd": 30.14, "original_price_usd": 56.77, "discount_pct": 46.91, "rating": 4.5, "review_count": 2465}, {"brand_name": "BEATS", "product_name": "Beats Gaming Wireless Earbuds Low Latency", "price_usd": 136.69, "original_price_usd": 274.75, "discount_pct": 50.25, "rating": 4.0, "review_count": 3737}, {"brand_name": "SKULLCANDY", "product_name": "Skullcandy Sports Wireless Earbuds Waterproof", "price_usd": 12.25, "original_price_usd": 21.35, "discount_pct": 42.62, "rating": 5.0, "review_count": 2528}, {"brand_name": "PTRON", "product_name": "pTron Noise Cancelling Wireless Earbuds", "price_usd": 10.78, "original_price_usd": 18.59, "discount_pct": 42.01, "rating": 5.0, "review_count": 16}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser Sports Wireless Earbuds Waterproof", "price_usd": 125.1, "original_price_usd": 189.18, "discount_pct": 33.87, "rating": 4.5, "review_count": 0}, {"brand_name": "TOZO", "product_name": "TOZO Hi-Fi Stereo Wireless Earbuds", "price_usd": 15.04, "original_price_usd": 31.69, "discount_pct": 52.54, "rating": 4.5, "review_count": 517}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser Gaming Wireless Earbuds Low Latency", "price_usd": 54.34, "original_price_usd": 59.72, "discount_pct": 9.01, "rating": 4.0, "review_count": 434}, {"brand_name": "JBL", "product_name": "JBL Bluetooth 5.0 In-Ear Headphones", "price_usd": 36.26, "original_price_usd": 40.08, "discount_pct": 9.53, "rating": 0.0, "review_count": 4291}, {"brand_name": "SENNHEISER", "product_name": "Sennheiser Noise Cancelling Wireless Earbuds", "price_usd": 47.94, "original_price_usd": 72.04, "discount_pct": 33.45, "rating": 3.5, "review_count": 151}, {"brand_name": "APPLE", "product_name": "Apple Gaming Wireless Earbuds Low Latency", "price_usd": 66.75, "original_price_usd": 120.96, "discount_pct": 44.82, "rating": 4.5, "review_count": 79}, {"brand_name": "APPLE", "product_name": "Apple Sports Wireless Earbuds Waterproof", "price_usd": 146.41, "original_price_usd": 224.97, "discount_pct": 34.92, "rating": 3.0, "review_count": 248}, {"brand_name": "JABRA", "product_name": "Jabra Bluetooth Earphones with Mic", "price_usd": 53.47, "original_price_usd": 117.7, "discount_pct": 54.57, "rating": 4.0, "review_count": 585}, {"brand_name": "JABRA", "product_name": "Jabra Wireless Bluetooth 5.3 Earbuds", "price_usd": 69.14, "original_price_usd": 110.2, "discount_pct": 37.26, "rating": 4.0, "review_count": 243}, {"brand_name": "TOZO", "product_name": "TOZO Wireless Earbuds with Charging Case", "price_usd": 43.04, "original_price_usd": 45.25, "discount_pct": 4.88, "rating": 4.0, "review_count": 2507}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Gaming Wireless Earbuds Low Latency", "price_usd": 32.28, "original_price_usd": 41.44, "discount_pct": 22.1, "rating": 4.5, "review_count": 393}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Sports Wireless Earbuds Waterproof", "price_usd": 24.65, "original_price_usd": 37.45, "discount_pct": 34.18, "rating": 3.5, "review_count": 158}, {"brand_name": "EDIFIER", "product_name": "Edifier Bluetooth Earphones with Mic", "price_usd": 19.83, "original_price_usd": 35.37, "discount_pct": 43.94, "rating": 3.5, "review_count": 186}, {"brand_name": "BOSE", "product_name": "Bose Wireless Neckband Earphones", "price_usd": 245.32, "original_price_usd": 288.06, "discount_pct": 14.84, "rating": 4.5, "review_count": 3731}, {"brand_name": "JABRA", "product_name": "Jabra Gaming Wireless Earbuds Low Latency", "price_usd": 44.56, "original_price_usd": 59.4, "discount_pct": 24.98, "rating": 5.0, "review_count": 260}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Noise Cancelling Wireless Earbuds", "price_usd": 30.15, "original_price_usd": 42.26, "discount_pct": 28.66, "rating": 4.5, "review_count": 3923}, {"brand_name": "SAMSUNG", "product_name": "Samsung Gaming Wireless Earbuds Low Latency", "price_usd": 56.91, "original_price_usd": 61.59, "discount_pct": 7.6, "rating": 4.0, "review_count": 155}, {"brand_name": "BOSE", "product_name": "Bose Gaming Wireless Earbuds Low Latency", "price_usd": 171.95, "original_price_usd": 259.43, "discount_pct": 33.72, "rating": 4.5, "review_count": 212}, {"brand_name": "BOAT", "product_name": "boAt Wireless Bluetooth 5.3 Earbuds", "price_usd": 12.37, "original_price_usd": 18.43, "discount_pct": 32.88, "rating": 3.5, "review_count": 865}, {"brand_name": "SONY", "product_name": "Sony Wireless Bluetooth 5.3 Earbuds", "price_usd": 169.9, "original_price_usd": 186.68, "discount_pct": 8.99, "rating": 4.5, "review_count": 210}, {"brand_name": "JBL", "product_name": "JBL Noise Cancelling Wireless Earbuds", "price_usd": 19.64, "original_price_usd": 29.69, "discount_pct": 33.85, "rating": 5.0, "review_count": 528}, {"brand_name": "SAMSUNG", "product_name": "Samsung Wireless Bluetooth 5.3 Earbuds", "price_usd": 101.39, "original_price_usd": 127.7, "discount_pct": 20.6, "rating": 0.0, "review_count": 16}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Hi-Fi Stereo Wireless Earbuds", "price_usd": 55.89, "original_price_usd": 59.0, "discount_pct": 5.27, "rating": 4.5, "review_count": 1325}, {"brand_name": "JBL", "product_name": "JBL True Wireless Earbuds with ANC", "price_usd": 169.13, "original_price_usd": 178.05, "discount_pct": 5.01, "rating": 4.5, "review_count": 0}, {"brand_name": "RAYCON", "product_name": "Raycon Wireless Bluetooth 5.3 Earbuds", "price_usd": 72.12, "original_price_usd": 81.51, "discount_pct": 11.52, "rating": 4.0, "review_count": 2797}, {"brand_name": "JABRA", "product_name": "Jabra Sports Wireless Earbuds Waterproof", "price_usd": 38.99, "original_price_usd": 45.08, "discount_pct": 13.51, "rating": 4.5, "review_count": 165}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore Bluetooth 5.0 In-Ear Headphones", "price_usd": 65.39, "original_price_usd": 91.89, "discount_pct": 28.84, "rating": 4.0, "review_count": 9591}, {"brand_name": "SAMSUNG", "product_name": "Samsung Hi-Fi Stereo Wireless Earbuds", "price_usd": 139.85, "original_price_usd": 180.85, "discount_pct": 22.67, "rating": 4.0, "review_count": 475}, {"brand_name": "BEATS", "product_name": "Beats Hi-Fi Stereo Wireless Earbuds", "price_usd": 128.55, "original_price_usd": 134.7, "discount_pct": 4.57, "rating": 4.5, "review_count": 0}, {"brand_name": "TOZO", "product_name": "TOZO Sports Wireless Earbuds Waterproof", "price_usd": 36.95, "original_price_usd": 51.77, "discount_pct": 28.63, "rating": 4.5, "review_count": 362}, {"brand_name": "REALME", "product_name": "Realme Wireless Earbuds with Charging Case", "price_usd": 16.3, "original_price_usd": 31.16, "discount_pct": 47.69, "rating": 3.5, "review_count": 1642}, {"brand_name": "TOZO", "product_name": "TOZO Wireless Neckband Earphones", "price_usd": 22.12, "original_price_usd": 22.81, "discount_pct": 3.02, "rating": 0.0, "review_count": 411}, {"brand_name": "PTRON", "product_name": "pTron Sports Wireless Earbuds Waterproof", "price_usd": 5.99, "original_price_usd": 11.07, "discount_pct": 45.89, "rating": 4.0, "review_count": 449}, {"brand_name": "BOAT", "product_name": "boAt Bluetooth Earphones with Mic", "price_usd": 32.18, "original_price_usd": 53.55, "discount_pct": 39.91, "rating": 4.5, "review_count": 252}, {"brand_name": "REALME", "product_name": "Realme True Wireless Earbuds with ANC", "price_usd": 32.8, "original_price_usd": 39.98, "discount_pct": 17.96, "rating": 4.5, "review_count": 61}, {"brand_name": "BOSE", "product_name": "Bose Noise Cancelling Wireless Earbuds", "price_usd": 185.09, "original_price_usd": 233.71, "discount_pct": 20.8, "rating": 4.0, "review_count": 1834}, {"brand_name": "PTRON", "product_name": "pTron Wireless Bluetooth 5.3 Earbuds", "price_usd": 7.18, "original_price_usd": 14.34, "discount_pct": 49.93, "rating": 4.0, "review_count": 1635}, {"brand_name": "MPOW", "product_name": "Mpow Bluetooth 5.0 In-Ear Headphones", "price_usd": 11.78, "original_price_usd": 18.92, "discount_pct": 37.74, "rating": 4.0, "review_count": 54}, {"brand_name": "RAYCON", "product_name": "Raycon Noise Cancelling Wireless Earbuds", "price_usd": 81.17, "original_price_usd": 116.67, "discount_pct": 30.43, "rating": 3.5, "review_count": 1487}, {"brand_name": "SAMSUNG", "product_name": "Samsung Sports Wireless Earbuds Waterproof", "price_usd": 77.81, "original_price_usd": 151.28, "discount_pct": 48.57, "rating": 4.0, "review_count": 314}, {"brand_name": "RAYCON", "product_name": "Raycon True Wireless Earbuds with ANC", "price_usd": 43.87, "original_price_usd": 50.92, "discount_pct": 13.85, "rating": 4.0, "review_count": 2006}, {"brand_name": "APPLE", "product_name": "Apple Bluetooth 5.0 In-Ear Headphones", "price_usd": 98.73, "original_price_usd": 188.5, "discount_pct": 47.62, "rating": 4.0, "review_count": 1022}, {"brand_name": "TOZO", "product_name": "TOZO Wireless Bluetooth 5.3 Earbuds", "price_usd": 52.23, "original_price_usd": 58.56, "discount_pct": 10.81, "rating": 4.5, "review_count": 1039}, {"brand_name": "BEATS", "product_name": "Beats True Wireless Earbuds with ANC", "price_usd": 94.75, "original_price_usd": 127.92, "discount_pct": 25.93, "rating": 5.0, "review_count": 323}, {"brand_name": "BEATS", "product_name": "Beats Noise Cancelling Wireless Earbuds", "price_usd": 164.55, "original_price_usd": 176.43, "discount_pct": 6.73, "rating": 4.5, "review_count": 1057}, {"brand_name": "MPOW", "product_name": "Mpow Hi-Fi Stereo Wireless Earbuds", "price_usd": 30.29, "original_price_usd": 32.42, "discount_pct": 6.57, "rating": 4.0, "review_count": 712}, {"brand_name": "APPLE", "product_name": "Apple Hi-Fi Stereo Wireless Earbuds", "price_usd": 78.79, "original_price_usd": 153.01, "discount_pct": 48.51, "rating": 4.5, "review_count": 272}, {"brand_name": "NOISE", "product_name": "Noise Wireless Bluetooth 5.3 Earbuds", "price_usd": 24.12, "original_price_usd": 43.58, "discount_pct": 44.65, "rating": 4.5, "review_count": 249}, {"brand_name": "TOZO", "product_name": "TOZO Gaming Wireless Earbuds Low Latency", "price_usd": 20.24, "original_price_usd": 31.23, "discount_pct": 35.19, "rating": 4.5, "review_count": 647}, {"brand_name": "PTRON", "product_name": "pTron Wireless Neckband Earphones", "price_usd": 11.58, "original_price_usd": 24.99, "discount_pct": 53.66, "rating": 4.5, "review_count": 1905}, {"brand_name": "ANKER SOUNDCORE", "product_name": "Anker Soundcore Hi-Fi Stereo Wireless Earbuds", "price_usd": 72.32, "original_price_usd": 94.42, "discount_pct": 23.41, "rating": 4.5, "review_count": 0}, {"brand_name": "BOULT AUDIO", "product_name": "Boult Audio Gaming Wireless Earbuds Low Latency", "price_usd": 12.25, "original_price_usd": 20.99, "discount_pct": 41.64, "rating": 4.0, "review_count": 27}, {"brand_name": "TOZO", "product_name": "TOZO Bluetooth Earphones with Mic", "price_usd": 24.39, "original_price_usd": 28.94, "discount_pct": 15.72, "rating": 4.0, "review_count": 166}, {"brand_name": "SONY", "product_name": "Sony Wireless Neckband Earphones", "price_usd": 22.74, "original_price_usd": 25.93, "discount_pct": 12.3, "rating": 4.5, "review_count": 367}, {"brand_name": "BEATS", "product_name": "Beats Wireless Bluetooth 5.3 Earbuds", "price_usd": 93.9, "original_price_usd": 121.45, "discount_pct": 22.68, "rating": 4.0, "review_count": 21}, {"brand_name": "ONEPLUS", "product_name": "OnePlus Wireless Neckband Earphones", "price_usd": 39.59, "original_price_usd": 75.45, "discount_pct": 47.53, "rating": 4.0, "review_count": 1098}];
+
+const palette = {
+  TOP3: ["NOISE", "BOULT AUDIO", "ONEPLUS"],
+};
+
+let state = { brand: "ALL", deepOnly: false };
+
+function cssVar(name) {
+  return getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
+}
+
+function filteredData() {
+  return DATA.filter(d => {
+    if (state.brand !== "ALL" && d.brand_name !== state.brand) return false;
+    if (state.deepOnly && d.discount_pct < 30) return false;
+    return true;
+  });
+}
+
+function fmtMoney(v) { return "$" + v.toFixed(2); }
+function fmtInt(v) { return v.toLocaleString(); }
+
+// ---------- Filter chips ----------
+function brandCounts() {
+  const counts = {};
+  DATA.forEach(d => { counts[d.brand_name] = (counts[d.brand_name] || 0) + 1; });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+}
+
+function renderChips() {
+  const el = document.getElementById("brandChips");
+  const counts = brandCounts();
+  const chips = [["ALL", DATA.length], ...counts];
+  el.innerHTML = "";
+  chips.forEach(([name, count]) => {
+    const chip = document.createElement("div");
+    chip.className = "chip" + (state.brand === name ? " active" : "");
+    chip.textContent = (name === "ALL" ? "All brands" : name) + " (" + count + ")";
+    chip.onclick = () => { state.brand = name; renderAll(); };
+    el.appendChild(chip);
+  });
+}
+
+// ---------- KPIs ----------
+function renderKPIs() {
+  const rows = filteredData();
+  const el = document.getElementById("kpiRow");
+  if (rows.length === 0) {
+    el.innerHTML = '<div class="kpi-tile" style="grid-column:1/-1"><div class="kpi-label">No listings match this filter</div></div>';
+    return;
+  }
+  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const avgDiscount = avg(rows.map(d => d.discount_pct));
+  const avgPrice = avg(rows.map(d => d.price_usd));
+  const avgRating = avg(rows.map(d => d.rating));
+  const deepPct = 100 * rows.filter(d => d.discount_pct >= 30).length / rows.length;
+
+  const tiles = [
+    ["Listings", fmtInt(rows.length), state.brand === "ALL" ? "across " + brandCounts().length + " brands" : state.brand],
+    ["Avg. Discount", avgDiscount.toFixed(1) + "%", "vs. original price"],
+    ["Avg. Price", fmtMoney(avgPrice), "USD, after discount"],
+    ["Avg. Rating", avgRating.toFixed(2) + " ★", "out of 5"],
+    ["Deep Discounts", deepPct.toFixed(0) + "%", "of listings ≥30% off"],
+  ];
+  el.innerHTML = tiles.map(([label, value, sub]) =>
+    `<div class="kpi-tile"><div class="kpi-label">${label}</div><div class="kpi-value">${value}</div><div class="kpi-sub">${sub}</div></div>`
+  ).join("");
+}
+
+// ---------- SVG helpers ----------
+function roundedBarPath(x, y, w, h, r, corners) {
+  const c = Object.assign({ tl: 0, tr: 0, bl: 0, br: 0 }, corners);
+  return `M${x + c.tl},${y}
+    H${x + w - c.tr} A${c.tr},${c.tr} 0 0 1 ${x + w},${y + c.tr}
+    V${y + h - c.br} A${c.br},${c.br} 0 0 1 ${x + w - c.br},${y + h}
+    H${x + c.bl} A${c.bl},${c.bl} 0 0 1 ${x},${y + h - c.bl}
+    V${y + c.tl} A${c.tl},${c.tl} 0 0 1 ${x + c.tl},${y} Z`;
+}
+
+function showTooltip(evt, html) {
+  const tip = document.getElementById("tooltip");
+  tip.innerHTML = html;
+  tip.classList.add("show");
+  const page = document.querySelector(".page").getBoundingClientRect();
+  tip.style.left = (evt.clientX - page.left + 14) + "px";
+  tip.style.top = (evt.clientY - page.top + 10) + "px";
+}
+function hideTooltip() { document.getElementById("tooltip").classList.remove("show"); }
+
+// ---------- Histogram ----------
+function renderHistogram() {
+  const rows = filteredData();
+  const svg = document.getElementById("histogramSvg");
+  const W = 560, H = 280, padL = 36, padB = 30, padT = 10, padR = 10;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const binSize = 5, maxBin = 60;
+  const bins = Array.from({ length: maxBin / binSize }, (_, i) => ({ from: i * binSize, to: (i + 1) * binSize, count: 0 }));
+  rows.forEach(d => {
+    const idx = Math.min(Math.floor(d.discount_pct / binSize), bins.length - 1);
+    if (idx >= 0) bins[idx].count++;
+  });
+  const maxCount = Math.max(1, ...bins.map(b => b.count));
+  const barGap = 2;
+  const barW = plotW / bins.length - barGap;
+
+  let svgContent = "";
+  // gridlines
+  const gridSteps = 4;
+  for (let i = 0; i <= gridSteps; i++) {
+    const y = padT + plotH - (i / gridSteps) * plotH;
+    svgContent += `<line class="grid-line" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" />`;
+    svgContent += `<text x="${padL - 6}" y="${y + 3}" text-anchor="end">${Math.round((i / gridSteps) * maxCount)}</text>`;
+  }
+  bins.forEach((b, i) => {
+    const x = padL + i * (barW + barGap);
+    const h = (b.count / maxCount) * plotH;
+    const y = padT + plotH - h;
+    svgContent += `<path d="${roundedBarPath(x, y, barW, h, 3, { tl: 3, tr: 3 })}" fill="var(--series-1)" data-idx="${i}" style="cursor:pointer" />`;
+    if (i % 2 === 0) svgContent += `<text x="${x + barW / 2}" y="${H - padB + 14}" text-anchor="middle">${b.from}%</text>`;
+  });
+  svgContent += `<line class="axis-line" x1="${padL}" x2="${W - padR}" y1="${padT + plotH}" y2="${padT + plotH}" />`;
+
+  svg.innerHTML = svgContent;
+  bins.forEach((b, i) => {
+    const el = svg.querySelector(`path[data-idx="${i}"]`);
+    el.addEventListener("mousemove", (e) => showTooltip(e, `<b>${b.from}–${b.to}% off</b><br/>${b.count} listing${b.count === 1 ? "" : "s"}`));
+    el.addEventListener("mouseleave", hideTooltip);
+  });
+}
+
+// ---------- Bar chart: top brands by avg discount ----------
+function renderBarChart() {
+  const rows = filteredData();
+  const svg = document.getElementById("barSvg");
+  const W = 420, H = 280, padL = 118, padR = 46, padT = 6, padB = 6;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const byBrand = {};
+  rows.forEach(d => {
+    (byBrand[d.brand_name] = byBrand[d.brand_name] || []).push(d.discount_pct);
+  });
+  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const ranked = Object.entries(byBrand)
+    .map(([brand, arr]) => ({ brand, avgDiscount: avg(arr), n: arr.length }))
+    .sort((a, b) => b.avgDiscount - a.avgDiscount)
+    .slice(0, 10);
+
+  const maxVal = Math.max(1, ...ranked.map(r => r.avgDiscount));
+  const barH = plotH / ranked.length - 6;
+
+  let svgContent = "";
+  ranked.forEach((r, i) => {
+    const y = padT + i * (barH + 6);
+    const w = (r.avgDiscount / maxVal) * plotW;
+    svgContent += `<text x="${padL - 8}" y="${y + barH / 2 + 3.5}" text-anchor="end">${r.brand}</text>`;
+    svgContent += `<path d="${roundedBarPath(padL, y, w, barH, 3, { tr: 3, br: 3 })}" fill="var(--series-1)" data-idx="${i}" style="cursor:pointer" />`;
+    svgContent += `<text class="direct-label" x="${padL + w + 6}" y="${y + barH / 2 + 3.5}">${r.avgDiscount.toFixed(1)}%</text>`;
+  });
+
+  svg.innerHTML = svgContent;
+  ranked.forEach((r, i) => {
+    const el = svg.querySelector(`path[data-idx="${i}"]`);
+    el.addEventListener("mousemove", (e) => showTooltip(e, `<b>${r.brand}</b><br/>Avg discount: ${r.avgDiscount.toFixed(1)}%<br/>${r.n} listing${r.n === 1 ? "" : "s"}`));
+    el.addEventListener("mouseleave", hideTooltip);
+  });
+}
+
+// ---------- Scatter: price vs rating ----------
+function colorForBrand(brand) {
+  const idx = palette.TOP3.indexOf(brand);
+  if (idx === 0) return "var(--series-1)";
+  if (idx === 1) return "var(--series-2)";
+  if (idx === 2) return "var(--series-3)";
+  return "var(--other)";
+}
+
+function renderScatter() {
+  const rows = filteredData();
+  const svg = document.getElementById("scatterSvg");
+  const W = 1080, H = 340, padL = 46, padR = 16, padT = 14, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const maxPrice = Math.max(1, ...rows.map(d => d.price_usd)) * 1.05;
+  const xScale = (v) => padL + (v / maxPrice) * plotW;
+  const yScale = (v) => padT + plotH - (v / 5) * plotH;
+
+  let svgContent = "";
+  // gridlines (rating 0..5)
+  for (let r = 0; r <= 5; r++) {
+    const y = yScale(r);
+    svgContent += `<line class="grid-line" x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" />`;
+    svgContent += `<text x="${padL - 8}" y="${y + 3}" text-anchor="end">${r}</text>`;
+  }
+  const priceStep = maxPrice > 150 ? 50 : 25;
+  for (let p = 0; p <= maxPrice; p += priceStep) {
+    const x = xScale(p);
+    svgContent += `<text x="${x}" y="${H - padB + 16}" text-anchor="middle">$${p}</text>`;
+  }
+  svgContent += `<line class="axis-line" x1="${padL}" x2="${W - padR}" y1="${padT + plotH}" y2="${padT + plotH}" />`;
+  svgContent += `<text x="${(padL + W - padR) / 2}" y="${H - 2}" text-anchor="middle">Price (USD, after discount)</text>`;
+
+  rows.forEach((d, i) => {
+    const x = xScale(d.price_usd), y = yScale(d.rating);
+    svgContent += `<circle cx="${x}" cy="${y}" r="5.5" fill="${colorForBrand(d.brand_name)}" fill-opacity="0.82" stroke="var(--surface-1)" stroke-width="1.5" data-idx="${i}" style="cursor:pointer" />`;
+  });
+
+  svg.innerHTML = svgContent;
+  rows.forEach((d, i) => {
+    const el = svg.querySelector(`circle[data-idx="${i}"]`);
+    el.addEventListener("mousemove", (e) => showTooltip(e,
+      `<b>${d.product_name}</b><br/>${d.brand_name} · ${fmtMoney(d.price_usd)}<br/>Rating ${d.rating.toFixed(1)} ★ · ${fmtInt(d.review_count)} reviews<br/>${d.discount_pct.toFixed(1)}% off`));
+    el.addEventListener("mouseleave", hideTooltip);
+  });
+
+  const legendEl = document.getElementById("scatterLegend");
+  const legendItems = [...palette.TOP3.map((b, i) => [b, ["var(--series-1)", "var(--series-2)", "var(--series-3)"][i]]), ["Other brands", "var(--other)"]];
+  legendEl.innerHTML = legendItems.map(([label, color]) =>
+    `<span class="legend-item"><span class="legend-dot" style="background:${color}"></span>${label}</span>`
+  ).join("");
+}
+
+// ---------- Table ----------
+function renderTable() {
+  const rows = filteredData();
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = rows.map(d => `
+    <tr>
+      <td>${d.brand_name}</td>
+      <td>${d.product_name}</td>
+      <td>${fmtMoney(d.price_usd)}</td>
+      <td>${fmtMoney(d.original_price_usd)}</td>
+      <td>${d.discount_pct.toFixed(1)}%</td>
+      <td>${d.rating.toFixed(1)} ★</td>
+      <td>${fmtInt(d.review_count)}</td>
+    </tr>`).join("");
+}
+
+function renderAll() {
+  renderChips();
+  renderKPIs();
+  renderHistogram();
+  renderBarChart();
+  renderScatter();
+  renderTable();
+}
+
+document.getElementById("deepDiscountOnly").addEventListener("change", (e) => {
+  state.deepOnly = e.target.checked;
+  renderAll();
+});
+
+document.getElementById("tableToggle").addEventListener("click", () => {
+  const wrap = document.getElementById("tableWrap");
+  wrap.classList.toggle("show");
+  document.getElementById("tableToggle").textContent = wrap.classList.contains("show") ? "▴ Hide table" : "▾ View filtered data as table";
+});
+
+document.getElementById("themeToggle").addEventListener("click", () => {
+  const root = document.documentElement;
+  const isDark = root.getAttribute("data-theme") === "dark";
+  root.setAttribute("data-theme", isDark ? "light" : "dark");
+  document.getElementById("themeToggle").textContent = isDark ? "🌙 Dark mode" : "☀️ Light mode";
+});
+
+renderAll();
+</script>
+</body>
+</html>
