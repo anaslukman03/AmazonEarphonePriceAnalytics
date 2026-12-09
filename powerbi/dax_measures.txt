@@ -1,0 +1,30 @@
+Total Listings = COUNTROWS(fact_listings)
+
+Avg Discount % = AVERAGE(fact_listings[discount_pct])
+
+Avg Price ($) = AVERAGE(fact_listings[price_usd])
+
+Avg Rating = AVERAGE(fact_listings[rating])
+
+Total Reviews = SUM(fact_listings[review_count])
+
+Deep Discount Listings =
+    CALCULATE(
+        COUNTROWS(fact_listings),
+        fact_listings[discount_pct] >= 30
+    )
+
+% Deep Discounts =
+    DIVIDE([Deep Discount Listings], [Total Listings])
+
+Top Brand by Avg Discount =
+    CALCULATE(
+        SELECTEDVALUE(dim_brand[brand_name]),
+        TOPN(1,
+            SUMMARIZE(fact_listings, dim_brand[brand_name], "AvgDisc", AVERAGE(fact_listings[discount_pct])),
+            [AvgDisc], DESC
+        )
+    )
+
+Price per Review (Value Signal) =
+    DIVIDE([Avg Price ($)], [Total Reviews])
